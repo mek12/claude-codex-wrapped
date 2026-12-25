@@ -8,7 +8,7 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const folder = path.resolve(process.argv[2] || path.join(here, '..', 'cikti'));
+const folder = path.resolve(process.argv[2] || path.join(here, '..', 'output'));
 const FPS = 30;
 let chrome, tmp;
 const clean = () => { chrome?.kill(); try { if (tmp) fs.rmSync(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}); } catch {} };
@@ -20,7 +20,7 @@ const fail = why => {
 const has = (cmd, ...args) => spawnSync(cmd, args, {stdio: 'ignore'}).status === 0;
 
 if (!globalThis.WebSocket) fail('Node 22 ya da üstü gerekiyor');
-if (!fs.existsSync(path.join(folder, 'ozet.html'))) fail(`${folder} içinde ozet.html yok`);
+if (!fs.existsSync(path.join(folder, 'recap.html'))) fail(`${folder} içinde recap.html yok`);
 const env = process.env, bin = [
   env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ...['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].flatMap(n => (env.PATH || '').split(path.delimiter).map(d => path.join(d, n))),
@@ -28,9 +28,9 @@ const env = process.env, bin = [
 ].find(p => p && fs.existsSync(p));
 if (!bin) fail('Chrome bulunamadı');
 
-tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ozet-'));
+tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recap-'));
 const wait = ms => new Promise(r => setTimeout(r, ms));
-chrome = spawn(bin, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(tmp, 'profil')}`, '--no-first-run', pathToFileURL(path.join(folder, 'ozet.html')).href], {stdio: ['ignore', 'ignore', 'pipe']});
+chrome = spawn(bin, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(tmp, 'profile')}`, '--no-first-run', pathToFileURL(path.join(folder, 'recap.html')).href], {stdio: ['ignore', 'ignore', 'pipe']});
 const host = await new Promise(resolve => {
   let log = '';
   chrome.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/([^/]+)\//); if (m) resolve(m[1]); });
@@ -60,12 +60,12 @@ try {
   for (let i = 0; i < 50 && !await run('!!window.recap'); i++) await wait(100);
   await run('recap.ready.then(() => 1)');
   const duration = await run('recap.duration'), count = Math.round(duration * FPS);
-  fs.writeFileSync(path.join(folder, 'kart.png'), await frame(duration, "'image/png'"));
-  console.log(`Yazıldı: ${path.join(folder, 'kart.png')}`);
+  fs.writeFileSync(path.join(folder, 'card.png'), await frame(duration, "'image/png'"));
+  console.log(`Yazıldı: ${path.join(folder, 'card.png')}`);
 
-  const ffmpeg = has('ffmpeg', '-version'), out = path.join(folder, 'ozet.mp4');
+  const ffmpeg = has('ffmpeg', '-version'), out = path.join(folder, 'recap.mp4');
   if (!ffmpeg && !(process.platform === 'darwin' && has('swift', '--version'))) fail('ffmpeg kurulu değil (kart üretildi)');
-  const frames = path.join(tmp, 'kareler');
+  const frames = path.join(tmp, 'frames');
   fs.mkdirSync(frames);
   for (let i = 0; i < count; i++) fs.writeFileSync(path.join(frames, `${String(i).padStart(5, '0')}.jpg`), await frame(i / FPS, "'image/jpeg', .94"));
   const done = ffmpeg

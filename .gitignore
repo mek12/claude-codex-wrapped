@@ -1,6 +1,6 @@
 # Kişisel veri ve üretilen özetler depoya girmesin
-/cikti/
+/output/
 __pycache__/
 .DS_Store
-/ornek/ozet.*
-/ornek/kart.png
+/example/recap.*
+/example/card.png

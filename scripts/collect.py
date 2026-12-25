@@ -2,10 +2,10 @@
 """Bu bilgisayardaki Claude Code ve Codex kayıtlarından sayıları toplar.
 
 Yalnızca okur, ağa bağlanmaz ve yalnızca standart kütüphaneyi kullanır.
-Kullanım: python3 scripts/topla.py [--bas 2026-01-01] [--son 2026-12-31]
+Kullanım: python3 scripts/collect.py [--bas 2026-01-01] [--son 2026-12-31]
 
-cikti/veri.json      yalnızca sohbet numarası, zaman ve sayılar
-cikti/sohbetler.tsv  konulara ayırmak için sohbet başlıkları (paylaşma)
+output/data.json  yalnızca sohbet numarası, zaman ve sayılar
+output/chats.tsv  konulara ayırmak için sohbet başlıkları (paylaşma)
 """
 import argparse
 import csv
@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "cikti"
+OUT = Path(__file__).resolve().parent.parent / "output"
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 CODEX = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 # Kişinin yazmadığı, araçların eklediği mesajlar
@@ -268,8 +268,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     data = {"chats": [{"id": i, "source": c.source, "times": [t.isoformat(timespec="minutes") for t in c.times]} for i, c in enumerate(chats, 1)],
             "tools": {k: tools[k] for k in ("cmd", "file", "web")}}
-    (OUT / "veri.json").write_text(json.dumps(data), encoding="utf-8")
-    with open(OUT / "sohbetler.tsv", "w", encoding="utf-8", errors="replace", newline="") as f:
+    (OUT / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with open(OUT / "chats.tsv", "w", encoding="utf-8", errors="replace", newline="") as f:
         out = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_NONE, escapechar="\\")
         out.writerow(["no", "arac", "tarih", "mesaj", "klasor", "baslik"])
         for i, c in enumerate(chats, 1):
@@ -282,7 +282,7 @@ def main():
     print(f"Komut: {tools['cmd']}, dosya değişikliği: {tools['file']}, web araması: {tools['web']}")
     if unread:
         print(f"UYARI: {unread} Codex kaydı sıkıştırılmış olduğu için okunamadı, sayılar eksik. 'zstd' kurulursa okunur.")
-    print(f"Yazıldı: {OUT / 'veri.json'} ve {OUT / 'sohbetler.tsv'}")
+    print(f"Yazıldı: {OUT / 'data.json'} ve {OUT / 'chats.tsv'}")
 
 
 if __name__ == "__main__":

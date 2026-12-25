@@ -87,7 +87,7 @@ $('prev').onclick=()=>show(cur-1);$('next').onclick=()=>show(cur+1);
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(cur+1);if(e.key==='ArrowLeft')show(cur-1)});
 let sx;cv.addEventListener('pointerdown',e=>sx=e.clientX);cv.addEventListener('pointerup',e=>{const d=e.clientX-sx;show(cur+(d>40?-1:1))});
 const keep=(blob,name)=>{const u=URL.createObjectURL(blob);Object.assign(document.createElement('a'),{href:u,download:name}).click();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
-$('save').onclick=()=>{show(S.length-1);cancelAnimationFrame(raf);drawAt(duration);cv.toBlob(b=>keep(b,'claude-codex-kart.png'))};
+$('save').onclick=()=>{show(S.length-1);cancelAnimationFrame(raf);drawAt(duration);cv.toBlob(b=>keep(b,'claude-codex-card.png'))};
 // Videoyu gerçek zamanlı kaydeder. Sekme arkaya geçerse kayıt duraklar.
 const record=()=>new Promise((ok,no)=>{const type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder?.isTypeSupported(t));if(!type)return no(new Error('MediaRecorder'));
  cancelAnimationFrame(raf);drawAt(0);const st=cv.captureStream(30),rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:9e6}),parts=[];let time=0,last=performance.now();
@@ -95,7 +95,7 @@ const record=()=>new Promise((ok,no)=>{const type=['video/mp4;codecs=avc1.640028
  const vis=()=>{if(document.hidden)rec.pause();else{last=performance.now();rec.resume()}};document.addEventListener('visibilitychange',vis);
  const f=n=>{if(!document.hidden)time+=Math.max(0,n-last)/1000;last=n;drawAt(Math.min(time,duration));$('video').textContent=T.left(Math.max(0,Math.ceil(duration-time)));if(time<duration+.2)return requestAnimationFrame(f);document.removeEventListener('visibilitychange',vis);rec.stop()};rec.start();requestAnimationFrame(f)});
 let busy=false;
-$('video').onclick=async()=>{busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;let label=T.video;try{await ready;const b=await record();keep(b,`claude-codex-ozet.${b.type.endsWith('mp4')?'mp4':'webm'}`)}catch{label=T.failed}busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;show(S.length-1);$('video').textContent=label};
+$('video').onclick=async()=>{busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;let label=T.video;try{await ready;const b=await record();keep(b,`claude-codex-recap.${b.type.endsWith('mp4')?'mp4':'webm'}`)}catch{label=T.failed}busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;show(S.length-1);$('video').textContent=label};
 for(const k of['prev','next','save','video'])$(k).textContent=T[k];document.documentElement.lang=loc;document.title=T.page;
 const ready=Promise.all([document.fonts.load(head(80),'Aığş'),document.fonts.load(body(30),'Aığş')]).then(()=>show(0));
 window.recap={drawAt,duration,canvas:cv,ready,S,stop:()=>cancelAnimationFrame(raf)};

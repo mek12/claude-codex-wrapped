@@ -1,4 +1,4 @@
-// macOS'ta ffmpeg yoksa JPEG karelerden MP4 üretir. Kullanım: swift video.swift kareler video.mp4
+// macOS'ta ffmpeg yoksa JPEG karelerden MP4 üretir. Kullanım: swift video.swift frames video.mp4
 import AVFoundation
 import AppKit
 let a=CommandLine.arguments,dir=a[1],out=URL(fileURLWithPath:a[2]),W=1080,H=1350

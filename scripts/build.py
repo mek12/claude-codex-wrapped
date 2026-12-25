@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""veri.json, konular.tsv ve profil.json dosyalarından özet sayfasını üretir.
+"""data.json, topics.tsv ve profile.json dosyalarından özet sayfasını üretir.
 
-Kullanım: python3 scripts/uret.py [klasör]   (varsayılan: cikti)
+Kullanım: python3 scripts/build.py [klasör]   (varsayılan: output)
 """
 import csv
 import io
@@ -43,19 +43,19 @@ def rows(path):
 def read_topics(folder, ids):
     """Satırlar: sohbet numarası ya da klasör:AD, sonra konu. Numara, klasör kuralından önce gelir."""
     by_id, by_folder = {}, {}
-    for n, row in enumerate(rows(folder / "konular.tsv"), 1):
+    for n, row in enumerate(rows(folder / "topics.tsv"), 1):
         if len(row) != 2 or not row[1].strip():
-            fail(f"konular.tsv satır {n}: iki sütun bekleniyordu")
+            fail(f"topics.tsv satır {n}: iki sütun bekleniyordu")
         key, topic = row[0].strip(), row[1].strip()
         if key.startswith("klasör:"):
             by_folder[key[len("klasör:"):].strip()] = topic
         elif key.isdigit():
             by_id[int(key)] = topic
         elif n > 1:
-            fail(f"konular.tsv satır {n}: {key!r} sohbet numarası ya da klasör:AD değil")
+            fail(f"topics.tsv satır {n}: {key!r} sohbet numarası ya da klasör:AD değil")
     folders = {}
     if by_folder:
-        folders = {int(r[0]): r[4] for r in rows(folder / "sohbetler.tsv")[1:]}
+        folders = {int(r[0]): r[4] for r in rows(folder / "chats.tsv")[1:]}
     topics = {i: by_id.get(i) or by_folder.get(folders.get(i)) for i in ids}
     missing = [i for i, t in topics.items() if not t]
     if missing:
@@ -87,15 +87,15 @@ def main():
     # Windows'ta çıktı başka bir yazı kodlamasıyla açılırsa Türkçe harfler hata verdirmesin
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "cikti"
-    for name in ("veri.json", "konular.tsv", "profil.json"):
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "output"
+    for name in ("data.json", "topics.tsv", "profile.json"):
         if not (folder / name).is_file():
             fail(f"{folder / name} yok")
-    data = read_json(folder / "veri.json")
-    profile = read_json(folder / "profil.json")
+    data = read_json(folder / "data.json")
+    profile = read_json(folder / "profile.json")
     for field, limit in (("name", 24), ("title", 48), ("reason", 180)):
         if not profile.get(field):
-            fail(f"profil.json içinde {field!r} eksik")
+            fail(f"profile.json içinde {field!r} eksik")
         if len(profile[field]) > limit:
             fail(f"{field} en fazla {limit} karakter olmalı")
     if profile.setdefault("lang", "tr") not in ("tr", "en"):
@@ -131,7 +131,7 @@ def main():
     html = (ROOT / "assets/template.html").read_text(encoding="utf-8")
     html = html.replace("__FONTS__", (ROOT / "assets/fonts.css").read_text(encoding="utf-8"))
     html = html.replace("__DATA__", json.dumps(recap, ensure_ascii=False).replace("<", "\\u003c"))
-    out = folder / "ozet.html"
+    out = folder / "recap.html"
     out.write_text(html, encoding="utf-8", errors="replace")
     print(json.dumps({k: v for k, v in recap.items() if k not in ("buckets", "hours")}, ensure_ascii=False, indent=2))
     print("Tüm konular:", ", ".join(f"{t} {n}" for t, n in per_topic.most_common()))

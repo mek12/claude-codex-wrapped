@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Özeti kişinin klasörüne kopyalar, sonra geçici klasöre indirilmiş bu depoyu siler.
 
-Kullanım: python3 scripts/teslim.py KİŞİNİN_KLASÖRÜ
+Kullanım: python3 scripts/deliver.py KİŞİNİN_KLASÖRÜ
 Depo sistemin geçici klasöründe değilse hiçbir şey silinmez.
 """
 import os
@@ -12,8 +12,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "cikti"
-FILES = ("ozet.html", "kart.png", "ozet.mp4")
+OUT = ROOT / "output"
+FILES = ("recap.html", "card.png", "recap.mp4")
 
 
 def temporary(path):
@@ -21,7 +21,7 @@ def temporary(path):
     roots = {Path(tempfile.gettempdir()).resolve()}
     if os.name != "nt":
         roots |= {Path("/tmp").resolve(), Path("/var/tmp").resolve()}
-    return any(r in path.parents for r in roots) and (path / "TALIMAT.md").is_file() and path not in Path.home().resolve().parents
+    return any(r in path.parents for r in roots) and (path / "INSTRUCTIONS.md").is_file() and path not in Path.home().resolve().parents
 
 
 def force(func, path, _):
@@ -37,19 +37,19 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) != 2:
-        sys.exit("HATA: kişinin klasörünü yaz: teslim.py KLASÖR")
+        sys.exit("HATA: kişinin klasörünü yaz: deliver.py KLASÖR")
     base = Path(sys.argv[1]).expanduser().resolve()
     if not base.is_dir():
         sys.exit(f"HATA: {base} klasörü yok. Hiçbir şey silinmedi.")
     if base == ROOT or ROOT in base.parents:
         sys.exit("HATA: özet bu deponun içine konamaz, kişinin kendi klasörünü yaz. Hiçbir şey silinmedi.")
-    if not (OUT / "ozet.html").is_file():
-        sys.exit(f"HATA: {OUT / 'ozet.html'} yok, önce özeti üret. Hiçbir şey silinmedi.")
+    if not (OUT / "recap.html").is_file():
+        sys.exit(f"HATA: {OUT / 'recap.html'} yok, önce özeti üret. Hiçbir şey silinmedi.")
 
     # Önceki özetin üzerine yazma
-    target, n = base / "claude-codex-ozet", 2
+    target, n = base / "claude-codex-recap", 2
     while target.exists():
-        target, n = base / f"claude-codex-ozet-{n}", n + 1
+        target, n = base / f"claude-codex-recap-{n}", n + 1
     try:
         target.mkdir()
         for name in FILES:
