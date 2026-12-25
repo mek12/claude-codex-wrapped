@@ -13,8 +13,10 @@ Görseldeki kişi ve sayılar örnektir.
 Claude Code'u ya da Codex'i **kendi bilgisayarında** aç ve şunu yapıştır:
 
 ```
-https://github.com/mek12/claude-codex-wrapped deposunu indir ve TALIMAT.md dosyasındaki adımları izle. Bu bilgisayardaki Claude Code ve Codex kayıtlarımdan özetimi, kartımı ve videomu hazırla. Şirket, proje ve kişi adlarını yazma.
+https://github.com/mek12/claude-codex-wrapped deposunu geçici bir klasöre indir ve TALIMAT.md dosyasındaki adımları izle. Bu bilgisayardaki Claude Code ve Codex kayıtlarımdan özetimi, kartımı ve videomu hazırla. Şirket, proje ve kişi adlarını yazma.
 ```
+
+Asistan projeyi geçici olarak indirir, özetini bulunduğun klasörde `claude-codex-ozet` adıyla bırakır ve indirdiklerini siler. Senin bir şey indirmen gerekmez.
 
 İki araçtan yalnızca birini kullanıyorsan da çalışır. Tarayıcıdaki claude.ai ve ChatGPT bu kayıtları göremez.
 
@@ -36,7 +38,7 @@ macOS'ta denendi. Linux ve Windows için destek yazıldı ama henüz denenmedi.
 - Script'ler kayıtlarını yalnızca okur ve internete bağlanmaz. Bu projenin bir sunucusu yoktur.
 - Konuları belirlemek için kullandığın asistan, sohbetlerinin ilk mesajından alınan kısa başlıkları ve klasör adlarını okur. Bu metinler Anthropic'e ya da OpenAI'a, o araçla yaptığın her konuşma gibi gider.
 - Sayfada yalnızca ön adın, sayılar, tarihler, konu adları, ünvan ve gerekçesi görünür.
-- `cikti/sohbetler.tsv` dosyasını paylaşma, içinde eski mesajlarından başlıklar vardır.
+- Bu başlıkların yazıldığı ara dosya, özetin hazır olunca geçici klasörle birlikte silinir. Silinemezse asistan sana yerini söyler.
 - Asistana özel adları yazmaması söylenir. Yine de paylaşmadan önce konu adlarını kendin kontrol et.
 
 ## Sayılar nasıl hesaplanıyor?
@@ -58,10 +60,10 @@ python3 scripts/uret.py ornek
 Turns the Claude Code and Codex records on your computer into a swipeable recap, a share card and a short video. Open Claude Code or Codex **on your own computer** and paste:
 
 ```
-Download https://github.com/mek12/claude-codex-wrapped and follow the steps in TALIMAT.md. Make my recap, card and video in English from the Claude Code and Codex records on this computer. Leave out company, project and people's names.
+Download https://github.com/mek12/claude-codex-wrapped to a temporary folder and follow the steps in TALIMAT.md. Make my recap, card and video in English from the Claude Code and Codex records on this computer. Leave out company, project and people's names.
 ```
 
-It works with only one of the two tools. The scripts only read your records and never go online. Your assistant reads short chat titles and folder names to group them by subject. Claude Code may delete records after 30 days by default, so the recap shows the dates it really covers. Tested on macOS only so far.
+Your assistant downloads the project temporarily, leaves your recap in a `claude-codex-ozet` folder where you are working, and deletes the download. It works with only one of the two tools. The scripts only read your records and never go online. Your assistant reads short chat titles and folder names to group them by subject. Claude Code may delete records after 30 days by default, so the recap shows the dates it really covers. Tested on macOS only so far.
 
 Bu proje Anthropic ya da OpenAI ile bağlantılı değildir. Not affiliated with Anthropic or OpenAI.
 

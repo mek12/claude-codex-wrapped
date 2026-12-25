@@ -4,7 +4,9 @@ Kişinin bu bilgisayardaki Claude Code ve Codex kayıtlarından bir özet sayfas
 
 Kayıtlar yalnızca okunur. `~/.claude` ve `~/.codex` içinde hiçbir şeyi değiştirme ya da silme. Hiçbir dosyayı internete yükleme ve hiçbir yerde paylaşım yapma.
 
-Komutları bu deponun ana klasöründe çalıştır. Windows'ta `python3` yerine `py` gerekebilir.
+Bu depo sistemin geçici klasöründe durmalı (macOS ve Linux'ta `$TMPDIR` ya da `/tmp`, Windows'ta `%TEMP%`). Onu bu konuşmada başka bir yere indirdiysen önce geçici klasöre taşı. Kişinin kendisinin indirdiği bir kopyayı taşıma ve silme. Kişinin sohbeti açtığı klasörü aklında tut, özet sonunda oraya konacak.
+
+7. adıma kadar komutları bu deponun ana klasöründe çalıştır. Windows'ta `python3` yerine `py` gerekebilir.
 
 ## 1. Sayıları topla
 
@@ -66,11 +68,22 @@ Script konu sayılarını ekrana basar. Gerekçedeki sayı farklıysa `profil.js
 node scripts/video.mjs
 ```
 
-Yaklaşık bir dakika sürer. Node 22, Chrome ve ffmpeg ister (macOS'ta ffmpeg yerine swift de olur). `VİDEO ÜRETİLEMEDİ` derse kurulumla uğraşma. Kişiye `cikti/ozet.html` dosyasını Chrome ile açıp **Kartı kaydet** ve **Videoyu kaydet** düğmelerini kullanmasını söyle.
+Yaklaşık bir dakika sürer. Node 22, Chrome ve ffmpeg ister (macOS'ta ffmpeg yerine swift de olur). `VİDEO ÜRETİLEMEDİ` derse kurulumla uğraşma. Teslimden sonra kişiye `ozet.html` dosyasını Chrome ile açıp **Kartı kaydet** ve **Videoyu kaydet** düğmelerini kullanmasını söyle.
 
 ## 7. Teslim et
 
-- `cikti/ozet.html`, `cikti/kart.png` ve `cikti/ozet.mp4` dosyalarının yerini söyle. Üretilmeyeni üretilmiş gibi gösterme.
+Kişinin klasörüne geç ve script'i tam yoluyla çalıştır:
+
+```
+python3 "DEPONUN_YOLU/scripts/teslim.py" "KİŞİNİN_KLASÖRÜ"
+```
+
+Script özeti `claude-codex-ozet` klasörüne kopyalar, sonra geçici klasördeki depoyu siler. Kendin silme komutu çalıştırma. `HATA` derse hiçbir şey silinmemiştir, nedeni gider ve yeniden çalıştır. `SİLİNMEDİ` ya da `UYARI` derse kalan klasörün yerini kişiye söyle, içindeki `cikti/sohbetler.tsv` dosyasında eski mesajlardan başlıklar olabileceğini ve onu paylaşmaması gerektiğini ekle.
+
+Sonra kişiye şunları yaz:
+
+- `ozet.html`, `kart.png` ve `ozet.mp4` dosyalarının yeni yerini söyle. Üretilmeyeni üretilmiş gibi gösterme.
 - Ünvanı, toplam mesajı ve kayıtların gerçekte hangi tarihleri kapsadığını yaz. Claude Code eski kayıtları varsayılan olarak 30 gün sonra silebilir. Kayıtlar yılın başından başlamıyorsa bunun yılın tamamı olmadığını açıkça söyle.
 - Konu adlarını listele ve paylaşmadan önce göz atmasını iste.
-- `cikti/sohbetler.tsv` dosyasının eski mesajlardan başlıklar içerdiğini ve paylaşılmaması gerektiğini söyle.
+
+Kişi sonradan konu ya da ünvan değişikliği isterse depoyu yeniden geçici klasöre indir ve adımları tekrarla. `konular.tsv` ve `profil.json` için bu konuşmada yazdıklarını temel al, yalnızca isteneni değiştir.
