@@ -68,7 +68,7 @@ Script konu sayılarını ekrana basar. Gerekçedeki sayı farklıysa `profile.j
 node scripts/video.mjs
 ```
 
-Yaklaşık bir dakika sürer. Node 22, Chrome ve ffmpeg ister (macOS'ta ffmpeg yerine swift de olur). `VİDEO ÜRETİLEMEDİ` derse kurulumla uğraşma. Teslimden sonra kişiye `recap.html` dosyasını Chrome ile açıp **Kartı kaydet** ve **Videoyu kaydet** düğmelerini kullanmasını söyle.
+Yaklaşık bir dakika sürer, müziği de kendisi ekler. `UYARI: müzik` çıkarsa kişiye videonun sessiz olduğunu söyle. Node 22, Chrome ve ffmpeg ister (macOS'ta ffmpeg yerine swift de olur). `VİDEO ÜRETİLEMEDİ` derse kurulumla uğraşma. Teslimden sonra kişiye `recap.html` dosyasını Chrome ile açıp **Kartı kaydet** ve **Videoyu kaydet** düğmelerini kullanmasını söyle.
 
 ## 7. Teslim et
 

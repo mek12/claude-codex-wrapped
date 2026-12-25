@@ -18,7 +18,7 @@ button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:3px solid
 <nav><button id="prev"></button><span id="pos"></span><button id="next"></button><button id="save"></button><button id="video"></button></nav>
 <script id="data" type="application/json">__DATA__</script>
 <script>
-const D=JSON.parse(document.getElementById('data').textContent);
+__MUSIC__const D=JSON.parse(document.getElementById('data').textContent);
 const W=1080,H=1350,M=80,IN=W-2*M,cv=document.getElementById('c'),g=cv.getContext('2d');
 const ink='#17131f',cream='#fff6e6',sun='#ffd84a',CL='#ff7043',CX='#6c4dff',CXL='#a996ff',white='#fff';
 const TR=D.lang!=='en',loc=TR?'tr':'en',NAME={claude:'Claude Code',codex:'Codex'},used=Object.keys(NAME).filter(k=>D[k]);
@@ -89,14 +89,17 @@ let sx;cv.addEventListener('pointerdown',e=>sx=e.clientX);cv.addEventListener('p
 const keep=(blob,name)=>{const u=URL.createObjectURL(blob);Object.assign(document.createElement('a'),{href:u,download:name}).click();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
 $('save').onclick=()=>{show(S.length-1);cancelAnimationFrame(raf);drawAt(duration);cv.toBlob(b=>keep(b,'claude-codex-card.png'))};
 // Videoyu gerçek zamanlı kaydeder. Sekme arkaya geçerse kayıt duraklar.
-const record=()=>new Promise((ok,no)=>{const type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder?.isTypeSupported(t));if(!type)return no(new Error('MediaRecorder'));
- cancelAnimationFrame(raf);drawAt(0);const st=cv.captureStream(30),rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:9e6}),parts=[];let time=0,last=performance.now();
+const record=(ac,pcm)=>new Promise((ok,no)=>{const type=[...(pcm?['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.640028,opus']:['video/mp4;codecs=avc1.640028']),'video/mp4',pcm?'video/webm;codecs=vp9,opus':'video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder?.isTypeSupported(t));if(!type)return no(new Error('MediaRecorder'));
+ cancelAnimationFrame(raf);drawAt(0);const st=cv.captureStream(30);let song;
+ if(pcm){const b=ac.createBuffer(2,pcm.length/2,48000),to=ac.createMediaStreamDestination();for(const c of[0,1]){b.getChannelData(c).forEach((_,i,d)=>d[i]=pcm[i*2+c]/32768)}song=ac.createBufferSource();song.buffer=b;song.connect(to);st.addTrack(to.stream.getAudioTracks()[0])}
+ const rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:9e6}),parts=[];let time=0,last=performance.now();
  rec.ondataavailable=e=>parts.push(e.data);rec.onerror=e=>no(e.error);rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());ok(new Blob(parts,{type:type.split(';')[0]}))};
- const vis=()=>{if(document.hidden)rec.pause();else{last=performance.now();rec.resume()}};document.addEventListener('visibilitychange',vis);
- const f=n=>{if(!document.hidden)time+=Math.max(0,n-last)/1000;last=n;drawAt(Math.min(time,duration));$('video').textContent=T.left(Math.max(0,Math.ceil(duration-time)));if(time<duration+.2)return requestAnimationFrame(f);document.removeEventListener('visibilitychange',vis);rec.stop()};rec.start();requestAnimationFrame(f)});
+ const vis=()=>{if(document.hidden){rec.pause();ac?.suspend()}else{last=performance.now();ac?.resume();rec.resume()}};document.addEventListener('visibilitychange',vis);
+ const f=n=>{if(!document.hidden)time+=Math.max(0,n-last)/1000;last=n;drawAt(Math.min(time,duration));$('video').textContent=T.left(Math.max(0,Math.ceil(duration-time)));if(time<duration+.2)return requestAnimationFrame(f);document.removeEventListener('visibilitychange',vis);rec.stop()};rec.start();song?.start();requestAnimationFrame(f)});
 let busy=false;
-$('video').onclick=async()=>{busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;let label=T.video;try{await ready;const b=await record();keep(b,`claude-codex-recap.${b.type.endsWith('mp4')?'mp4':'webm'}`)}catch{label=T.failed}busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;show(S.length-1);$('video').textContent=label};
+$('video').onclick=async()=>{busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;let label=T.video,ac,pcm;$('video').textContent=T.left(Math.ceil(duration));try{await ready;try{ac=new AudioContext({sampleRate:48000});pcm=await music()}catch{}const b=await record(ac,pcm);keep(b,`claude-codex-recap.${b.type.endsWith('mp4')?'mp4':'webm'}`)}catch{label=T.failed}ac?.close();busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;show(S.length-1);$('video').textContent=label};
 for(const k of['prev','next','save','video'])$(k).textContent=T[k];document.documentElement.lang=loc;document.title=T.page;
 const ready=Promise.all([document.fonts.load(head(80),'Aığş'),document.fonts.load(body(30),'Aığş')]).then(()=>show(0));
-window.recap={drawAt,duration,canvas:cv,ready,S,stop:()=>cancelAnimationFrame(raf)};
+const music=()=>renderMusic(S.map(s=>s[0]));
+window.recap={music,drawAt,duration,canvas:cv,ready,S,stop:()=>cancelAnimationFrame(raf)};
 </script></body></html>

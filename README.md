@@ -27,6 +27,8 @@ Asistan projeyi geçici olarak indirir, özetini bulunduğun klasörde `claude-c
 
 Video araçları yoksa sayfayı Chrome ile açıp **Videoyu kaydet** düğmesini kullanabilirsin.
 
+Videodaki müzik özgündür ve kodla üretilir, içinde hazır kayıt yoktur.
+
 macOS'ta denendi. Linux ve Windows için destek yazıldı ama henüz denenmedi.
 
 ## Neden yılın tamamı çıkmayabilir?
@@ -57,7 +59,7 @@ python3 scripts/build.py example
 
 ## English
 
-Turns the Claude Code and Codex records on your computer into a swipeable recap, a share card and a short video. Open Claude Code or Codex **on your own computer** and paste:
+Turns the Claude Code and Codex records on your computer into a swipeable recap, a share card and a short video with original, code-generated music. Open Claude Code or Codex **on your own computer** and paste:
 
 ```
 Download https://github.com/mek12/claude-codex-wrapped to a temporary folder and follow the steps in INSTRUCTIONS.md. Make my recap, card and video in English from the Claude Code and Codex records on this computer. Leave out company, project and people's names.

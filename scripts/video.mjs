@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Özet sayfasından MP4 video ve PNG kart üretir. Ek paket gerekmez: Node 22+, Chrome ve ffmpeg (macOS'ta ffmpeg yerine swift de olur).
+// Müzik sayfada üretilir. Müzik eklenemezse video sessiz olarak yazılır.
 // Kullanım: node scripts/video.mjs [klasör]   Bunlar yoksa sayfadaki "Videoyu kaydet" düğmesi aynı videoyu üretir.
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -68,9 +69,18 @@ try {
   const frames = path.join(tmp, 'frames');
   fs.mkdirSync(frames);
   for (let i = 0; i < count; i++) fs.writeFileSync(path.join(frames, `${String(i).padStart(5, '0')}.jpg`), await frame(i / FPS, "'image/jpeg', .94"));
+  let song = null;
+  try {
+    const pcm = Buffer.from(await run(`recap.music().then(p => { const b = new Uint8Array(p.buffer); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })`), 'base64');
+    const head = Buffer.alloc(44);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22);
+    head.writeUInt32LE(48000, 24); head.writeUInt32LE(192000, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(pcm.length, 40);
+    song = path.join(tmp, 'music.wav');
+    fs.writeFileSync(song, Buffer.concat([head, pcm]));
+  } catch (e) { console.error(`UYARI: müzik üretilemedi, video sessiz olacak: ${e.message.split('\n')[0]}`); }
   const done = ffmpeg
-    ? spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(frames, '%05d.jpg'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], {stdio: 'inherit'})
-    : spawnSync('swift', [path.join(here, 'video.swift'), frames, path.join(tmp, 'v.mp4')], {stdio: 'inherit'});
+    ? spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(frames, '%05d.jpg'), ...(song ? ['-i', song, '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], {stdio: 'inherit'})
+    : spawnSync('swift', [path.join(here, 'video.swift'), frames, path.join(tmp, 'v.mp4'), ...(song ? [song] : [])], {stdio: 'inherit'});
   if (done.status) fail('video kodlanamadı');
   if (!ffmpeg) fs.copyFileSync(path.join(tmp, 'v.mp4'), out);
   console.log(`Yazıldı: ${out} (${duration} sn)`);

@@ -130,6 +130,7 @@ def main():
     }
     html = (ROOT / "assets/template.html").read_text(encoding="utf-8")
     html = html.replace("__FONTS__", (ROOT / "assets/fonts.css").read_text(encoding="utf-8"))
+    html = html.replace("__MUSIC__", (ROOT / "assets/music.js").read_text(encoding="utf-8"))
     html = html.replace("__DATA__", json.dumps(recap, ensure_ascii=False).replace("<", "\\u003c"))
     out = folder / "recap.html"
     out.write_text(html, encoding="utf-8", errors="replace")
