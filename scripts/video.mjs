@@ -47,6 +47,7 @@ for (let i = 0; i < 50 && !page; i++) {
 if (!page) fail('sayfa açılamadı');
 const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
 await new Promise(r => { ws.onopen = r; });
+ws.onclose = () => fail('Chrome beklenmedik şekilde kapandı');
 ws.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
 let id = 0;
 const run = expression => new Promise((resolve, reject) => {

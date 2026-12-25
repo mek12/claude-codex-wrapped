@@ -29,6 +29,8 @@ AUTOMATIC = re.compile(r"\s*(<(bash-|command-|local-command|task-notification|en
                        r"|\[Request interrupted|# AGENTS\.md instructions|Caveat: The messages below)")
 SECRET = re.compile(r"(sk-|ghp_|gho_|github_pat_|xox[a-z]-|AKIA|AIza|eyJ)[\w\-.]{8,}|(?i:(password|passwd|token|secret|api[_-]?key|parola|şifre)\s*[:=]\s*\S+)")
 
+SKIPPED = []  # okunamayan dosyalar
+
 
 def local(value):
     """ISO metni ya da epoch değerini yerel saate çevirir."""
@@ -53,6 +55,15 @@ def headline(text):
         text = text.split("## My request", 1)[1].lstrip(" :")
     text = re.sub(r"<[^>]{1,200}>", " ", text)
     return SECRET.sub("[gizlendi]", re.sub(r"\s+", " ", text)).strip()[:90]
+
+
+def read_lines(path):
+    """Okunamayan dosya bütün işlemi durdurmasın, atlanıp sonda bildirilsin."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            yield from f
+    except OSError:
+        SKIPPED.append(path)
 
 
 def parse(lines):
@@ -81,32 +92,31 @@ def claude_chats():
     kinds = {"Bash": "cmd", "PowerShell": "cmd", "Edit": "file", "MultiEdit": "file", "Write": "file", "NotebookEdit": "file", "WebSearch": "web"}
     for path in sorted((CLAUDE / "projects").glob("**/*.jsonl")):
         side = "subagents" in path.parts
-        with open(path, encoding="utf-8", errors="ignore") as f:
-            for row in parse(f):
-                when, message = local(row.get("timestamp")), row.get("message")
-                if row.get("type") not in ("user", "assistant") or not when or not isinstance(message, dict):
-                    continue
-                key = row.get("sessionId") or path.stem
-                chat = chats.setdefault(key, Chat("claude", key, row.get("cwd") or ""))
-                content = message.get("content")
-                if row["type"] == "assistant":
-                    for block in content if isinstance(content, list) else []:
-                        if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id") not in seen:
-                            seen.add(block.get("id"))
-                            if block.get("name") in kinds:
-                                chat.tools.append((when, kinds[block["name"]]))
-                    continue
-                if side or row.get("isMeta") or row.get("isSidechain") or row.get("isCompactSummary") or row.get("uuid") in seen:
-                    continue
-                seen.add(row.get("uuid"))
-                if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-                    continue
-                origin = row.get("origin")
-                if isinstance(origin, dict) and origin.get("kind") not in (None, "human"):
-                    continue
-                text = text_of(content)
-                if not AUTOMATIC.match(re.sub(r"(?s)<system-reminder>.*?</system-reminder>", "", text)):
-                    chat.say(when, text)
+        for row in parse(read_lines(path)):
+            when, message = local(row.get("timestamp")), row.get("message")
+            if row.get("type") not in ("user", "assistant") or not when or not isinstance(message, dict):
+                continue
+            key = row.get("sessionId") or path.stem
+            chat = chats.setdefault(key, Chat("claude", key, row.get("cwd") or ""))
+            content = message.get("content")
+            if row["type"] == "assistant":
+                for block in content if isinstance(content, list) else []:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id") not in seen:
+                        seen.add(block.get("id"))
+                        if block.get("name") in kinds:
+                            chat.tools.append((when, kinds[block["name"]]))
+                continue
+            if side or row.get("isMeta") or row.get("isSidechain") or row.get("isCompactSummary") or row.get("uuid") in seen:
+                continue
+            seen.add(row.get("uuid"))
+            if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                continue
+            origin = row.get("origin")
+            if isinstance(origin, dict) and origin.get("kind") not in (None, "human"):
+                continue
+            text = text_of(content)
+            if not AUTOMATIC.match(re.sub(r"(?s)<system-reminder>.*?</system-reminder>", "", text)):
+                chat.say(when, text)
     return chats
 
 
@@ -127,6 +137,14 @@ def unzstd(path):
     if shutil.which("zstd"):
         return subprocess.run(["zstd", "-dcq", str(path)], capture_output=True).stdout
     return None
+
+
+def safe_rollout(path):
+    try:
+        return read_rollout(path)
+    except Exception:  # bozuk sıkıştırmanın hata türü kullanılan kitaplığa göre değişir
+        SKIPPED.append(path)
+        return False
 
 
 def read_rollout(path):
@@ -211,9 +229,11 @@ def codex_chats():
     paths = [p for d in ("sessions", "archived_sessions") for p in (CODEX / d).glob("**/rollout-*.jsonl*") if p.suffix in (".jsonl", ".zst")]
     chats, unread = {}, 0
     with ThreadPoolExecutor(4) as pool:
-        for chat in pool.map(read_rollout, paths):
+        for chat in pool.map(safe_rollout, paths):
             if chat is None:
                 unread += 1
+            elif chat is False:
+                continue
             elif chat.key not in chats or len(chat.times) > len(chats[chat.key].times):
                 chats[chat.key] = chat
     extra = history_chats(set(chats)) if unread else {}
@@ -221,6 +241,9 @@ def codex_chats():
 
 
 def main():
+    # Windows'ta çıktı başka bir yazı kodlamasıyla açılırsa Türkçe harfler hata verdirmesin
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     now = datetime.now()
     year = now.year - 1 if now.month == 1 else now.year
     ap = argparse.ArgumentParser()
@@ -236,6 +259,8 @@ def main():
         chat.times = sorted(t for t in chat.times if inside(t))
         if chat.times:
             chats.append(chat)
+    if SKIPPED:
+        print(f"UYARI: {len(SKIPPED)} kayıt dosyası okunamadı ya da bozuk, sayılar eksik olabilir. İlki: {SKIPPED[0]}")
     if not chats:
         sys.exit(f"HATA: {args.bas} – {args.son} arasında Claude Code ya da Codex kaydı bulunamadı.\nBakılan yerler: {CLAUDE / 'projects'} ve {CODEX / 'sessions'}")
     chats.sort(key=lambda c: c.times[0])
@@ -244,7 +269,7 @@ def main():
     data = {"chats": [{"id": i, "source": c.source, "times": [t.isoformat(timespec="minutes") for t in c.times]} for i, c in enumerate(chats, 1)],
             "tools": {k: tools[k] for k in ("cmd", "file", "web")}}
     (OUT / "veri.json").write_text(json.dumps(data), encoding="utf-8")
-    with open(OUT / "sohbetler.tsv", "w", encoding="utf-8", newline="") as f:
+    with open(OUT / "sohbetler.tsv", "w", encoding="utf-8", errors="replace", newline="") as f:
         out = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_NONE, escapechar="\\")
         out.writerow(["no", "arac", "tarih", "mesaj", "klasor", "baslik"])
         for i, c in enumerate(chats, 1):

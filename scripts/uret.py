@@ -4,6 +4,7 @@
 Kullanım: python3 scripts/uret.py [klasör]   (varsayılan: cikti)
 """
 import csv
+import io
 import json
 import sys
 from collections import Counter, defaultdict
@@ -18,8 +19,24 @@ def fail(message):
     sys.exit(f"HATA: {message}")
 
 
+def read_text(path):
+    """Windows araçları dosyayı BOM'lu UTF-8 ya da UTF-16 olarak kaydedebilir."""
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        fail(f"{path.name} UTF-8 değil, UTF-8 olarak yeniden kaydet")
+
+
+def read_json(path):
+    try:
+        return json.loads(read_text(path))
+    except json.JSONDecodeError as e:
+        fail(f"{path.name} geçerli JSON değil: {e}")
+
+
 def rows(path):
-    with open(path, encoding="utf-8-sig", newline="") as f:
+    with io.StringIO(read_text(path), newline="") as f:
         return [r for r in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE) if r and r[0].strip()]
 
 
@@ -57,20 +74,25 @@ def buckets(messages, first, last):
 
 
 def longest_run(days):
-    best = run = 1
+    """En uzun art arda gün dizisi: gün sayısı, ilk gün, son gün."""
+    best, start = (1, days[0], days[0]), days[0]
     for a, b in zip(days, days[1:]):
-        run = run + 1 if (b - a).days == 1 else 1
-        best = max(best, run)
+        if (b - a).days != 1:
+            start = b
+        best = max(best, ((b - start).days + 1, start, b), key=lambda r: r[0])
     return best
 
 
 def main():
+    # Windows'ta çıktı başka bir yazı kodlamasıyla açılırsa Türkçe harfler hata verdirmesin
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "cikti"
     for name in ("veri.json", "konular.tsv", "profil.json"):
         if not (folder / name).is_file():
             fail(f"{folder / name} yok")
-    data = json.loads((folder / "veri.json").read_text(encoding="utf-8"))
-    profile = json.loads((folder / "profil.json").read_text(encoding="utf-8"))
+    data = read_json(folder / "veri.json")
+    profile = read_json(folder / "profil.json")
     for field, limit in (("name", 24), ("title", 48), ("reason", 180)):
         if not profile.get(field):
             fail(f"profil.json içinde {field!r} eksik")
@@ -89,13 +111,18 @@ def main():
     per_topic = Counter()
     for _, _, i in messages:
         per_topic[topics[i]] += 1
+    per_day = Counter(t.date() for _, t, _ in messages)
+    top_day = max(days, key=per_day.get)
+    per_weekday = Counter(t.weekday() for _, t, _ in messages)
+    streak, *streak_dates = longest_run(days)
     longest = max(data["chats"], key=lambda c: len(c["times"]))
 
     recap = {
         **{k: profile[k] for k in ("name", "title", "reason", "lang", "sample") if k in profile},
         "first": days[0].isoformat(), "last": days[-1].isoformat(), "span": (days[-1] - days[0]).days + 1,
         "total": len(messages), "claude": sum(m[0] == "claude" for m in messages), "codex": sum(m[0] == "codex" for m in messages),
-        "chats": len(data["chats"]), "days": len(days), "streak": longest_run(days), "starts": starts,
+        "chats": len(data["chats"]), "days": len(days), "streak": streak, "streakDates": [d.isoformat() for d in streak_dates], "starts": starts,
+        "topDay": [top_day.isoformat(), per_day[top_day]], "weekday": max(range(7), key=lambda d: per_weekday[d]),
         "buckets": buckets(messages, days[0], days[-1]), "hours": hours, "tools": data["tools"],
         "topics": [[t, n] for t, n in per_topic.most_common() if t.lower() not in OTHER][:5],
         "long": {"n": len(longest["times"]), "topic": topics[longest["id"]], "source": longest["source"],
@@ -105,7 +132,7 @@ def main():
     html = html.replace("__FONTS__", (ROOT / "assets/fonts.css").read_text(encoding="utf-8"))
     html = html.replace("__DATA__", json.dumps(recap, ensure_ascii=False).replace("<", "\\u003c"))
     out = folder / "ozet.html"
-    out.write_text(html, encoding="utf-8")
+    out.write_text(html, encoding="utf-8", errors="replace")
     print(json.dumps({k: v for k, v in recap.items() if k not in ("buckets", "hours")}, ensure_ascii=False, indent=2))
     print("Tüm konular:", ", ".join(f"{t} {n}" for t, n in per_topic.most_common()))
     print(f"Yazıldı: {out}")
