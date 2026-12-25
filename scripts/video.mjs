@@ -14,7 +14,7 @@ const FPS = 30;
 let chrome, tmp;
 const clean = () => { chrome?.kill(); try { if (tmp) fs.rmSync(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}); } catch {} };
 const fail = why => {
-  console.error(`VİDEO ÜRETİLEMEDİ: ${why}\nozet.html dosyasını Chrome ile açıp "Kartı kaydet" ve "Videoyu kaydet" düğmelerini kullan.`);
+  console.error(`VİDEO ÜRETİLEMEDİ: ${why}\nrecap.html dosyasını Chrome ile açıp "Kartı kaydet" ve "Videoyu kaydet" düğmelerini kullan.`);
   clean();
   process.exit(1);
 };
