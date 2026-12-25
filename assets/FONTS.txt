@@ -1,0 +1,4 @@
+fonts.css, Google Fonts'tan alınan Unbounded ve Figtree yazı tiplerini içerir.
+Unbounded: Copyright 2022 The Unbounded Project Authors (https://github.com/w3f/unbounded)
+Figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+İkisi de SIL Open Font License 1.1 ile lisanslıdır: https://openfontlicense.org

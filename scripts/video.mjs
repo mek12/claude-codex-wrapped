@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Özet sayfasından MP4 video ve PNG kart üretir. Ek paket gerekmez: Node 22+, Chrome ve ffmpeg (macOS'ta ffmpeg yerine swift de olur).
+// Kullanım: node scripts/video.mjs [klasör]   Bunlar yoksa sayfadaki "Videoyu kaydet" düğmesi aynı videoyu üretir.
+import {spawn, spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const folder = path.resolve(process.argv[2] || path.join(here, '..', 'cikti'));
+const FPS = 30;
+let chrome, tmp;
+const clean = () => { chrome?.kill(); try { if (tmp) fs.rmSync(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}); } catch {} };
+const fail = why => {
+  console.error(`VİDEO ÜRETİLEMEDİ: ${why}\nozet.html dosyasını Chrome ile açıp "Kartı kaydet" ve "Videoyu kaydet" düğmelerini kullan.`);
+  clean();
+  process.exit(1);
+};
+const has = (cmd, ...args) => spawnSync(cmd, args, {stdio: 'ignore'}).status === 0;
+
+if (!globalThis.WebSocket) fail('Node 22 ya da üstü gerekiyor');
+if (!fs.existsSync(path.join(folder, 'ozet.html'))) fail(`${folder} içinde ozet.html yok`);
+const env = process.env, bin = [
+  env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  ...['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].flatMap(n => (env.PATH || '').split(path.delimiter).map(d => path.join(d, n))),
+  ...[env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(Boolean).flatMap(d => [path.join(d, 'Google/Chrome/Application/chrome.exe'), path.join(d, 'Microsoft/Edge/Application/msedge.exe')])
+].find(p => p && fs.existsSync(p));
+if (!bin) fail('Chrome bulunamadı');
+
+tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ozet-'));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+chrome = spawn(bin, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(tmp, 'profil')}`, '--no-first-run', pathToFileURL(path.join(folder, 'ozet.html')).href], {stdio: ['ignore', 'ignore', 'pipe']});
+const host = await new Promise(resolve => {
+  let log = '';
+  chrome.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/([^/]+)\//); if (m) resolve(m[1]); });
+  chrome.on('error', () => resolve(null));
+  chrome.on('exit', () => resolve(null));
+  setTimeout(() => resolve(null), 20000).unref();
+});
+if (!host) fail('Chrome açılamadı');
+let page;
+for (let i = 0; i < 50 && !page; i++) {
+  page = (await (await fetch(`http://${host}/json`)).json()).find(t => t.type === 'page' && t.url.startsWith('file:'));
+  if (!page) await wait(200);
+}
+if (!page) fail('sayfa açılamadı');
+const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
+await new Promise(r => { ws.onopen = r; });
+ws.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+let id = 0;
+const run = expression => new Promise((resolve, reject) => {
+  waiting.set(++id, m => m.error || m.result.exceptionDetails ? reject(new Error(m.error?.message || m.result.exceptionDetails.exception?.description)) : resolve(m.result.result.value));
+  ws.send(JSON.stringify({id, method: 'Runtime.evaluate', params: {expression, awaitPromise: true, returnByValue: true}}));
+});
+const frame = async (time, type) => Buffer.from((await run(`recap.stop(), recap.drawAt(${time}), recap.canvas.toDataURL(${type})`)).split(',')[1], 'base64');
+
+try {
+  for (let i = 0; i < 50 && !await run('!!window.recap'); i++) await wait(100);
+  await run('recap.ready.then(() => 1)');
+  const duration = await run('recap.duration'), count = Math.round(duration * FPS);
+  fs.writeFileSync(path.join(folder, 'kart.png'), await frame(duration, "'image/png'"));
+  console.log(`Yazıldı: ${path.join(folder, 'kart.png')}`);
+
+  const ffmpeg = has('ffmpeg', '-version'), out = path.join(folder, 'ozet.mp4');
+  if (!ffmpeg && !(process.platform === 'darwin' && has('swift', '--version'))) fail('ffmpeg kurulu değil (kart üretildi)');
+  const frames = path.join(tmp, 'kareler');
+  fs.mkdirSync(frames);
+  for (let i = 0; i < count; i++) fs.writeFileSync(path.join(frames, `${String(i).padStart(5, '0')}.jpg`), await frame(i / FPS, "'image/jpeg', .94"));
+  const done = ffmpeg
+    ? spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(frames, '%05d.jpg'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], {stdio: 'inherit'})
+    : spawnSync('swift', [path.join(here, 'video.swift'), frames, path.join(tmp, 'v.mp4')], {stdio: 'inherit'});
+  if (done.status) fail('video kodlanamadı');
+  if (!ffmpeg) fs.copyFileSync(path.join(tmp, 'v.mp4'), out);
+  console.log(`Yazıldı: ${out} (${duration} sn)`);
+} catch (e) { fail(e.message); }
+ws.close();
+clean();
+process.exit(0);

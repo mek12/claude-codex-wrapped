@@ -1,0 +1,6 @@
+# Kişisel veri ve üretilen özetler depoya girmesin
+/cikti/
+__pycache__/
+.DS_Store
+/ornek/ozet.*
+/ornek/kart.png
